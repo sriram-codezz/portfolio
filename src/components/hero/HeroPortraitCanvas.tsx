@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import * as THREE from 'three';
+import { gyroscope } from '../../utils/gyroscope';
 
 interface HeroPortraitCanvasProps {
   src: string;
@@ -283,16 +284,22 @@ export function HeroPortraitCanvas({
 
       elapsed += dt;
 
-      const targetX = pointerRef.current.x;
-      const targetY = pointerRef.current.y;
-      smoothPointer.x += (targetX - smoothPointer.x) * Math.min(1, dt * 4.5);
-      smoothPointer.y += (targetY - smoothPointer.y) * Math.min(1, dt * 4.5);
+      const gyroActive = gyroscope.isActive();
+      const targetX = gyroActive ? gyroscope.x * 0.62 : pointerRef.current.x;
+      const targetY = gyroActive ? gyroscope.y * 0.56 : pointerRef.current.y;
+      smoothPointer.x += (targetX - smoothPointer.x) * Math.min(1, dt * 5.2);
+      smoothPointer.y += (targetY - smoothPointer.y) * Math.min(1, dt * 5.2);
 
       uniforms.uTime.value = elapsed;
       uniforms.uPointer.value.copy(smoothPointer);
 
-      // Subtle horizontal parallax drift on desktop
-      mesh.position.x = width >= 768 ? smoothPointer.x * -14 : 0;
+      // Subtle stereoscopic parallax drift on desktop (and mobile when tilting phone)
+      mesh.position.x = width >= 768 ? smoothPointer.x * -14 : smoothPointer.x * -18;
+      if (width < 768) {
+        const topOffset = Math.min(Math.max(height * 0.21, 168), 210);
+        const drawH = mesh.scale.y;
+        mesh.position.y = height / 2 - topOffset - drawH / 2 + smoothPointer.y * -12;
+      }
 
       renderer.render(scene, camera);
     };

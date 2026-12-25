@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { gyroscope } from '../../utils/gyroscope';
 
 interface BokehParticle {
   x: number;
@@ -92,7 +93,11 @@ export function HeroCanvas() {
       if (!isVisible) return;
 
       elapsed += dt;
-      const lerp = Math.min(1, dt * 3.8);
+      if (gyroscope.isActive()) {
+        targetMouse.x = 0.5 + gyroscope.x * 0.45;
+        targetMouse.y = 0.5 + gyroscope.y * 0.45;
+      }
+      const lerp = Math.min(1, dt * 4.2);
       currentMouse.x += (targetMouse.x - currentMouse.x) * lerp;
       currentMouse.y += (targetMouse.y - currentMouse.y) * lerp;
 

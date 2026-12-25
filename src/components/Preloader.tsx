@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { ambientAudio } from '../utils/ambientAudio';
 
 interface PreloaderProps {
   onComplete: () => void;
@@ -33,6 +34,7 @@ export function Preloader({ onComplete }: PreloaderProps) {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+        ambientAudio.unlockNow();
         setProgress(100);
         setExiting(true);
       }
@@ -47,6 +49,7 @@ export function Preloader({ onComplete }: PreloaderProps) {
   }, []);
 
   const handleSkip = () => {
+    ambientAudio.unlockNow();
     setProgress(100);
     setExiting(true);
   };
@@ -110,7 +113,7 @@ export function Preloader({ onComplete }: PreloaderProps) {
           {/* Bottom skip hint */}
           <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.22em] text-[#F4F3EF]/35">
             <span>Salem, Tamil Nadu · 11.66° N</span>
-            <span>Click to enter</span>
+            <span>Tap anywhere to enter with sound</span>
           </div>
         </motion.div>
       )}

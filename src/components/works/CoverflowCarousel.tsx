@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent }
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { CursorMode, LabItem } from '../../types/portfolio';
+import { gyroscope } from '../../utils/gyroscope';
 
 interface CoverflowCarouselProps {
   photos: LabItem[];
@@ -152,7 +153,7 @@ export function CoverflowCarousel({
     let isVisible = true;
     let lastTime = performance.now();
 
-    const applyCardTransforms = (vPos: number, w: number) => {
+    const applyCardTransforms = (vPos: number, w: number, gyroX: number, gyroY: number) => {
       const isCompact = w < 640;
       const isTablet = w >= 640 && w < 1024;
       // Tuned for tall vertical portrait cards (~260-304px wide) with 5 visible cards flanking cleanly
@@ -168,11 +169,15 @@ export function CoverflowCarousel({
         const d = circularDelta(i, vPos, count);
         const absD = Math.abs(d);
         const sign = d === 0 ? 0 : d > 0 ? 1 : -1;
+        const focusWeight = Math.max(0, 1 - absD * 0.35);
 
         const translateX =
-          sign * (Math.min(absD, 1) * baseGap + Math.max(0, Math.min(absD, 3) - 1) * outerGap);
+          sign * (Math.min(absD, 1) * baseGap + Math.max(0, Math.min(absD, 3) - 1) * outerGap) +
+          gyroX * -14 * focusWeight;
+        const translateY = gyroY * -10 * focusWeight;
         const translateZ = -Math.min(absD, 3) * depthStep;
-        const rotateY = -sign * Math.min(absD, 2.2) * angleStep;
+        const rotateY = -sign * Math.min(absD, 2.2) * angleStep + gyroX * 7.5 * focusWeight;
+        const rotateX = -gyroY * 6.5 * focusWeight;
         const scale = 1 - Math.min(absD, 2.6) * (isCompact ? 0.13 : 0.115);
         // Keep all 5 visible cards (d = -2..+2) 100% opaque; fade cleanly beyond ±2.05 so wrap is invisible
         const opacity =
@@ -182,9 +187,9 @@ export function CoverflowCarousel({
 
         el.style.transform = `perspective(1400px) translate3d(${translateX.toFixed(
           2
-        )}px, 0px, ${translateZ.toFixed(2)}px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(
-          4
-        )})`;
+        )}px, ${translateY.toFixed(2)}px, ${translateZ.toFixed(2)}px) rotateX(${rotateX.toFixed(
+          2
+        )}deg) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
         el.style.opacity = opacity.toFixed(3);
         el.style.zIndex = String(zIndex);
         el.style.visibility = absD > 2.65 ? 'hidden' : 'visible';
@@ -197,7 +202,7 @@ export function CoverflowCarousel({
 
         const sheenEl = sheenRefs.current[i];
         if (sheenEl) {
-          const sheenShift = Math.max(-45, Math.min(45, d * 24));
+          const sheenShift = Math.max(-45, Math.min(45, d * 24 + gyroX * 26));
           sheenEl.style.opacity = String(Math.max(0.12, 0.68 - absD * 0.2));
           sheenEl.style.transform = `translate3d(${sheenShift.toFixed(1)}%, 0, 0)`;
         }
@@ -207,7 +212,9 @@ export function CoverflowCarousel({
       lastRenderedWidthRef.current = w;
     };
 
-    applyCardTransforms(currentPosRef.current, stageWidthRef.current);
+    let lastGyroX = 0;
+    let lastGyroY = 0;
+    applyCardTransforms(currentPosRef.current, stageWidthRef.current, 0, 0);
 
     const renderFrame = (now: number) => {
       rafId = 0;
@@ -240,11 +247,17 @@ export function CoverflowCarousel({
 
       const vPos = currentPosRef.current;
       const w = stageWidthRef.current;
+      const gyroX = gyroscope.isActive() ? gyroscope.x : 0;
+      const gyroY = gyroscope.isActive() ? gyroscope.y : 0;
       if (
         Math.abs(vPos - lastRenderedPosRef.current) > 0.0002 ||
-        w !== lastRenderedWidthRef.current
+        w !== lastRenderedWidthRef.current ||
+        Math.abs(gyroX - lastGyroX) > 0.002 ||
+        Math.abs(gyroY - lastGyroY) > 0.002
       ) {
-        applyCardTransforms(vPos, w);
+        lastGyroX = gyroX;
+        lastGyroY = gyroY;
+        applyCardTransforms(vPos, w, gyroX, gyroY);
       }
 
       rafId = window.requestAnimationFrame(renderFrame);

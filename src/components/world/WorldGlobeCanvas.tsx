@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { CursorMode, Project } from '../../types/portfolio';
+import { gyroscope } from '../../utils/gyroscope';
 
 export type WorldMood = 'obsidian' | 'iridescent' | 'monochrome';
 
@@ -956,6 +957,8 @@ export function WorldGlobeCanvas({
     let isVisible = true;
     let rafId = 0;
     let lastTime = performance.now();
+    let camParallaxX = 0;
+    let camParallaxY = 0;
 
     const animate = (now: number) => {
       if (isDisposed || !isVisible) {
@@ -991,9 +994,16 @@ export function WorldGlobeCanvas({
       particleMat.color.lerp(tmpColor.setHex(palette.particleColor), colorLerp);
       fog.color.lerp(tmpColor.setHex(palette.fogColor), colorLerp);
 
-      // Smooth camera zoom interpolation from two-finger pinch / trackpad zoom
+      // Smooth camera zoom + mobile gyroscope stereoscopic parallax
       zoomOffset += (targetZoomOffset - zoomOffset) * Math.min(1, dt * 8);
-      camera.position.z = baseCamZ + zoomOffset;
+      const gyroActive = gyroscope.isActive();
+      const targetCamX = gyroActive ? gyroscope.x * 0.78 : 0;
+      const targetCamY = gyroActive ? -gyroscope.y * 0.54 : 0;
+      const camLerp = Math.min(1, dt * 6.5);
+      camParallaxX += (targetCamX - camParallaxX) * camLerp;
+      camParallaxY += (targetCamY - camParallaxY) * camLerp;
+      camera.position.set(camParallaxX, camParallaxY, baseCamZ + zoomOffset);
+      camera.lookAt(0, 0, 0);
 
       rimLightA.position.x = Math.cos(elapsed * 0.45) * 5.8;
       rimLightA.position.z = Math.sin(elapsed * 0.45) * 5.2;
@@ -1020,8 +1030,9 @@ export function WorldGlobeCanvas({
             rotX += dPitch * Math.min(1, dt * 4.2);
           }
         } else if (!hoveredNode) {
-          rotY += 0.13 * dt;
-          rotX += (0.12 - rotX) * Math.min(1, dt * 0.45);
+          rotY += 0.13 * dt + (gyroActive ? gyroscope.x * 0.18 * dt : 0);
+          const restingPitch = gyroActive ? 0.12 + gyroscope.y * 0.24 : 0.12;
+          rotX += (restingPitch - rotX) * Math.min(1, dt * (gyroActive ? 2.4 : 0.45));
         }
       }
 

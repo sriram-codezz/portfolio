@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowUpRight, Check, Copy, MoreHorizontal, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUpRight, Check, Compass, Copy, MoreHorizontal, Volume2, VolumeX, X } from 'lucide-react';
 import { PROJECTS, SITE_CONFIG } from '../data/portfolio';
 import type { CursorMode, Project } from '../types/portfolio';
+import type { GyroStatus } from '../utils/gyroscope';
 
 interface NavigationProps {
   activeSection: string;
@@ -10,6 +11,8 @@ interface NavigationProps {
   photosDarkMode?: boolean;
   soundOn: boolean;
   onToggleSound: () => void;
+  gyroStatus?: GyroStatus;
+  onToggleGyro?: () => void;
   onNavigate: (sectionId: string, opts?: { openIndex?: boolean }) => void;
   onSelectProject: (project: Project) => void;
   setCursor: (mode: CursorMode, label?: string) => void;
@@ -33,11 +36,20 @@ export function Navigation({
   photosDarkMode = false,
   soundOn,
   onToggleSound,
+  gyroStatus = 'unsupported',
+  onToggleGyro,
   onNavigate,
   onSelectProject,
   setCursor,
   isHidden = false,
 }: NavigationProps) {
+  const showGyroControl =
+    Boolean(onToggleGyro) &&
+    (gyroStatus === 'active' ||
+      gyroStatus === 'needs-permission' ||
+      gyroStatus === 'paused' ||
+      gyroStatus === 'denied');
+  const gyroActive = gyroStatus === 'active';
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
@@ -171,6 +183,41 @@ export function Navigation({
                   );
                 })}
               </ul>
+
+              {/* Mobile Gyroscope Tilt Toggle (only shown on gyro-capable mobile/touch devices) */}
+              {showGyroControl && onToggleGyro && (
+                <button
+                  type="button"
+                  onClick={onToggleGyro}
+                  aria-label={
+                    gyroActive
+                      ? 'Disable gyroscope tilt motion'
+                      : gyroStatus === 'needs-permission'
+                        ? 'Enable gyroscope tilt motion'
+                        : 'Resume gyroscope tilt motion'
+                  }
+                  aria-pressed={gyroActive}
+                  style={{ color: isDarkHeader ? '#F4F3EF' : '#111113' }}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border transition-[background-color,color,border-color] duration-300 ease-out md:h-9 md:w-auto md:gap-1.5 md:px-2.5 ${
+                    gyroActive
+                      ? isDarkHeader
+                        ? 'border-[#F4F3EF]/45 bg-[#F4F3EF]/20 text-[#F4F3EF]'
+                        : 'border-[#111113]/35 bg-[#111113]/15 text-[#111113]'
+                      : isDarkHeader
+                        ? 'border-[#F4F3EF]/25 bg-[#F4F3EF]/10 text-[#F4F3EF]/85 hover:bg-[#F4F3EF]/15'
+                        : 'border-[#111113]/15 bg-[#111113]/5 text-[#111113]/85 hover:bg-[#111113]/10'
+                  }`}
+                >
+                  <Compass
+                    className={`h-3.5 w-3.5 transition-transform duration-500 ${
+                      gyroActive ? 'animate-[spin_12s_linear_infinite]' : ''
+                    }`}
+                  />
+                  <span className="hidden font-mono text-[9px] uppercase tracking-[0.16em] md:inline">
+                    {gyroActive ? 'Gyro' : gyroStatus === 'needs-permission' ? 'Motion' : 'Gyro Off'}
+                  </span>
+                </button>
+              )}
 
               {/* Integrated Sound Toggle (desktop pill with waveform bars + compact narrow toggle) */}
               <button
@@ -434,6 +481,28 @@ export function Navigation({
                     <span>{soundOn ? 'On' : 'Off'}</span>
                   </button>
                 </div>
+
+                {showGyroControl && onToggleGyro && (
+                  <button
+                    type="button"
+                    onClick={onToggleGyro}
+                    className="flex w-full items-center justify-between rounded-full border border-[#F4F3EF]/15 bg-[#F4F3EF]/[0.04] px-4 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-[#F4F3EF]/85 transition-colors hover:bg-[#F4F3EF]/10"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Compass className="h-3.5 w-3.5" />
+                      <span>Gyroscope Tilt Motion</span>
+                    </span>
+                    <span className={gyroActive ? 'text-emerald-400' : 'text-[#F4F3EF]/50'}>
+                      {gyroActive
+                        ? 'Active'
+                        : gyroStatus === 'needs-permission'
+                          ? 'Enable'
+                          : gyroStatus === 'denied'
+                            ? 'Blocked'
+                            : 'Off'}
+                    </span>
+                  </button>
+                )}
 
                 <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#F4F3EF]/45">
                   {SITE_CONFIG.socials.map((social) => (

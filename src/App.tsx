@@ -5,6 +5,7 @@ import Lenis from 'lenis';
 import { LAB_ITEMS, PROJECTS } from './data/portfolio';
 import type { CursorMode, CursorState, Project } from './types/portfolio';
 import { ambientAudio } from './utils/ambientAudio';
+import { gyroscope, type GyroStatus } from './utils/gyroscope';
 import { Preloader } from './components/Preloader';
 import { CustomCursor } from './components/CustomCursor';
 import { ClickRipple } from './components/ClickRipple';
@@ -45,6 +46,7 @@ export default function App() {
   const [activeProject, setActiveProject] = useState<Project | null>(() => getProjectFromHash());
   const [cursorState, setCursorState] = useState<CursorState>({ mode: 'default' });
   const [soundOn, setSoundOn] = useState(false);
+  const [gyroStatus, setGyroStatus] = useState<GyroStatus>('unsupported');
   const [activeSection, setActiveSection] = useState('top');
   const [photosDarkMode, setPhotosDarkMode] = useState(false);
   const lenisRef = useRef<Lenis | null>(null);
@@ -249,6 +251,20 @@ export default function App() {
     };
   }, []);
 
+  // Initialize mobile gyroscope / tilt motion (desktop & reduced-motion stay cleanly untouched)
+  useEffect(() => {
+    const unsubscribe = gyroscope.subscribe(setGyroStatus);
+    gyroscope.init();
+    return () => {
+      unsubscribe();
+      gyroscope.dispose();
+    };
+  }, []);
+
+  const handleToggleGyro = useCallback(async () => {
+    await gyroscope.toggle();
+  }, []);
+
   const handleToggleSound = useCallback(async () => {
     const next = !soundOn;
     const active = await ambientAudio.setEnabled(next);
@@ -348,6 +364,8 @@ export default function App() {
         photosDarkMode={photosDarkMode}
         soundOn={soundOn}
         onToggleSound={handleToggleSound}
+        gyroStatus={gyroStatus}
+        onToggleGyro={handleToggleGyro}
         onNavigate={handleNavigate}
         onSelectProject={handleSelectProject}
         setCursor={setCursor}
