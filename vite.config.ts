@@ -8,6 +8,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           three: ['three'],
+          motion: ['framer-motion', 'gsap', 'lenis'],
         },
       },
     },
